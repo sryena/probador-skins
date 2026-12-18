@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Probador de skins en formato PMD (SpriteCollab): importa ZIP o carpetas, prueba las animaciones en las 8 direcciones y exporta GIF. Todo en tu navegador.">
+<title>Probador de skins PMD</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath fill='%23d8a848' d='M2 1h4v1h1v4H6v1H2V6H1V2h1z'/%3E%3Cpath fill='%23191c20' d='M3 3h1v1H3zM5 3h1v1H5z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+<header>
+  <div>
+    <h1 data-t="titulo">Probador de skins PMD</h1>
+    <p data-t="subtitulo"></p>
+  </div>
+  <nav>
+    <button id="btnIdioma" type="button" data-t="idioma">English</button>
+    <button id="btnCreditos" type="button" data-t="creditos">Créditos</button>
+  </nav>
+</header>
+
+<div class="todo">
+<main>
+  <div class="escena" id="escena">
+    <canvas id="c" width="480" height="300"></canvas>
+    <div id="tactil" hidden>
+      <div class="joystick" id="joystick"><div class="mando" id="mando"></div></div>
+      <div class="acciones">
+        <button type="button" data-accion="Attack">J</button>
+        <button type="button" data-accion="Shoot">K</button>
+        <button type="button" data-accion="Charge">L</button>
+        <button type="button" data-accion="Hurt">H</button>
+      </div>
+    </div>
+  </div>
+  <div class="reproduccion">
+    <button id="btnAnterior" type="button" data-t-aria="anterior">⏮</button>
+    <button id="btnPausa" type="button" data-t-aria="pausa">⏸</button>
+    <button id="btnSiguiente" type="button" data-t-aria="siguiente">⏭</button>
+    <label><span data-t="velocidad"></span>
+      <select id="selVel"><option value="0.25">×0,25</option><option value="0.5">×0,5</option><option value="1" selected>×1</option><option value="2">×2</option></select>
+    </label>
+    <label><span data-t="animacion"></span>
+      <select id="selAnim"></select>
+    </label>
+  </div>
+  <div id="estado" aria-live="polite"></div>
+  <section id="informe" class="informe" hidden>
+    <h2 data-t="informe"></h2>
+    <ul id="listaInforme"></ul>
+  </section>
+  <div id="mensajes" role="status"></div>
+</main>
+
+<aside>
+  <section>
+    <h2 data-t="skins"></h2>
+    <input id="entradaZip" type="file" accept=".zip,application/zip" multiple>
+    <label class="boton principal" for="entradaZip" data-t="importarZip"></label>
+    <input id="entradaCarpeta" type="file" webkitdirectory multiple>
+    <label class="boton" for="entradaCarpeta" data-t="importarCarpeta"></label>
+    <p class="nota" data-t="arrastra"></p>
+    <div class="fila">
+      <input id="numEjemplo" type="text" inputmode="numeric" maxlength="4" data-t-ph="ejemploNum" aria-describedby="txtEjemplo">
+      <button id="btnEjemplo" type="button" data-t="ejemploBoton"></button>
+    </div>
+    <p class="nota" id="txtEjemplo" data-t="ejemplo"></p>
+    <label class="campo"><span data-t="skinActual"></span><select id="selSkin"></select></label>
+    <label class="campo"><span><span data-t="tamano"></span> <output id="valTamano">×1,00</output></span>
+      <input id="rngTamano" type="range" min="0.25" max="4" step="0.05" value="1"></label>
+    <div class="fila">
+      <button id="btnQuitar" type="button" data-t="quitar"></button>
+      <button id="btnVaciar" type="button" data-t="vaciar"></button>
+    </div>
+  </section>
+
+  <section>
+    <h2 data-t="ver"></h2>
+    <label class="campo"><span data-t="fondo"></span>
+      <select id="selFondo">
+        <option value="hierba" data-t="fondo.hierba"></option><option value="arena" data-t="fondo.arena"></option>
+        <option value="cueva" data-t="fondo.cueva"></option><option value="nieve" data-t="fondo.nieve"></option>
+        <option value="liso" data-t="fondo.liso"></option>
+      </select></label>
+    <label class="campo"><span data-t="comparar"></span><select id="selComparar"></select></label>
+    <button id="btnPar" type="button" data-t="parShiny"></button>
+    <label class="check"><input id="chkAnclas" type="checkbox"> <span data-t="anclas"></span></label>
+    <p class="nota leyenda" data-t="leyendaAnclas"></p>
+    <label class="check"><input id="chkSombra" type="checkbox" checked> <span data-t="sombra"></span></label>
+    <label class="check"><input id="chkOcho" type="checkbox"> <span data-t="ocho"></span></label>
+    <label class="check"><input id="chkEnemigo" type="checkbox"> <span data-t="enemigo"></span></label>
+  </section>
+
+  <section>
+    <h2 data-t="gif"></h2>
+    <label class="campo"><span data-t="gifDir"></span>
+      <select id="gifDir"><option value="actual" data-t="gifDirActual"></option><option value="ocho" data-t="gifDirOcho"></option></select></label>
+    <label class="campo"><span data-t="gifFondo"></span>
+      <select id="gifFondo"><option value="no" data-t="gifTransparente"></option><option value="si" data-t="gifEscena"></option></select></label>
+    <label class="campo"><span data-t="gifEscala"></span>
+      <select id="gifEscala"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+    <button id="btnGif" type="button" class="principal" data-t="gifBoton"></button>
+  </section>
+
+  <section>
+    <h2 data-t="controles"></h2>
+    <table class="teclas">
+      <tr><td>WASD ←↑→↓</td><td data-t="k.mover"></td></tr>
+      <tr><td>J</td><td data-t="k.cuerpo"></td></tr>
+      <tr><td>K</td><td data-t="k.distancia"></td></tr>
+      <tr><td>L</td><td data-t="k.bufo"></td></tr>
+      <tr><td>H</td><td data-t="k.golpe"></td></tr>
+      <tr><td>Tab</td><td data-t="k.cambiar"></td></tr>
+      <tr><td>V</td><td data-t="k.ocho"></td></tr>
+      <tr><td>N</td><td data-t="k.anclas"></td></tr>
+      <tr><td>Espacio / Space</td><td data-t="k.pausa"></td></tr>
+      <tr><td>, .</td><td data-t="k.fotograma"></td></tr>
+      <tr><td>- +</td><td data-t="k.vel"></td></tr>
+    </table>
+  </section>
+</aside>
+</div>
+
+<dialog id="dlgCreditos">
+  <h2 data-t="creditos"></h2>
+  <p data-t="creditosTexto"></p>
+  <p><a href="https://github.com/PMDCollab/SpriteCollab" target="_blank" rel="noopener" data-t="creditosEnlace"></a> · <a href="https://sprites.pmdcollab.org/" target="_blank" rel="noopener">sprites.pmdcollab.org</a></p>
+  <p class="nota" data-t="creditosHecho"></p>
+  <form method="dialog"><button data-t="cerrar"></button></form>
+</dialog>
+
+<script src="js/idiomas.js"></script>
+<script src="js/zip.js"></script>
+<script src="js/gif.js"></script>
+<script src="js/almacen.js"></script>
+<script src="js/skins.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
