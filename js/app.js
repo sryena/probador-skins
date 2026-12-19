@@ -337,20 +337,56 @@ async function guardar(reg) {
 
 /* Importa una lista [{ ruta, archivo }]: los ZIP se abren, y cada carpeta con AnimData.xml es una skin.
    Si ya hay una skin con el mismo nombre, se sustituye (así se vuelve a importar tras retocarla). */
-async function importar(lista) {
+/* Tipo de archivo por su contenido: en el móvil el ZIP puede llegar sin extensión o con otro nombre. */
+async function tipoArchivo(archivo) {
+  const b = new Uint8Array(await archivo.slice(0, 6).arrayBuffer());
+  const s = String.fromCharCode(...b);
+  if (/^PK(\x03\x04|\x05\x06)/.test(s)) return 'zip';
+  if (s.startsWith('Rar!') || s.startsWith('7z\xBC\xAF')) return 'otro';
+  return '';
+}
+
+/* Lee un ZIP y, si dentro hay otros ZIP, también esos (hasta 2 niveles). Devuelve las skins y apunta lo que ha visto. */
+async function skinsDeZip(archivo, origen, visto, nivel = 0) {
+  const dentro = await Zip.leer(archivo, r => { visto.push(r); return RELEVANTE.test(r) || (nivel < 2 && /\.zip$/i.test(r)); });
+  const res = agruparSkins(dentro.filter(x => !/\.zip$/i.test(x.ruta)), origen);
+  for (const z of dentro.filter(x => /\.zip$/i.test(x.ruta)))
+    res.push(...await skinsDeZip(z.archivo, z.ruta.split('/').pop().replace(/\.zip$/i, ''), visto, nivel + 1));
+  return res;
+}
+
+/* Explica por qué no hay ninguna skin en lo que se ha elegido. */
+function porQueNada(visto) {
+  const nombres = visto.map(r => r.split('/').pop()), hojas = nombres.filter(n => /-Anim\.png$/i.test(n)).length;
+  const xml = nombres.some(n => /^AnimData\.xml$/i.test(n));
+  if (!nombres.length) return t('e.nada');
+  if (hojas && !xml) return t('e.faltaXml', { n: hojas });
+  const lista = nombres.slice(0, 4).join(', ') + (nombres.length > 4 ? '…' : '');
+  return t('e.noSkins') + ' ' + t('e.encontrado', { n: nombres.length, lista });
+}
+
+async function importar(lista, sinCarpeta = false) {
   mensaje(t('cargando'));
-  const errores = [], nuevos = [];
-  const zips = lista.filter(x => /\.zip$/i.test(x.ruta)), sueltos = lista.filter(x => !/\.zip$/i.test(x.ruta));
+  const errores = [], nuevos = [], visto = [], zips = [], sueltos = [];
+  for (const x of lista) {
+    const tipo = RELEVANTE.test(x.ruta) ? '' : await tipoArchivo(x.archivo).catch(() => '');
+    if (tipo === 'otro') errores.push(t('e.noEsZip', { archivo: x.ruta.split('/').pop() }));
+    else (tipo === 'zip' || /\.zip$/i.test(x.ruta) ? zips : sueltos).push(x);
+  }
   for (const z of zips) {
     const origen = z.ruta.split('/').pop().replace(/\.zip$/i, '');
-    try { nuevos.push(...agruparSkins(await Zip.leer(z.archivo, r => RELEVANTE.test(r)), origen)); }
+    try { nuevos.push(...await skinsDeZip(z.archivo, origen, visto)); }
     catch (e) {
       const k = e.message === 'zip-cifrado' ? 'e.zipCifrado' : e.message === 'zip-metodo' ? 'e.zipMetodo' : 'e.zip';
       errores.push(t(k, { archivo: z.ruta.split('/').pop() }));
     }
   }
   nuevos.push(...agruparSkins(sueltos));
-  if (!nuevos.length) { mensaje([...errores, t('e.noSkins')].join('\n'), true); return; }
+  if (!nuevos.length) {
+    if (sinCarpeta) errores.push(t('e.sinCarpeta'));
+    else if (!errores.length) errores.push(porQueNada([...visto, ...sueltos.map(x => x.ruta)]));
+    mensaje(errores.join('\n'), true); return;
+  }
   let primera = -1, n = 0;
   for (const r of nuevos) {
     const previo = registros.findIndex(x => x.base === r.base && x.forma === r.forma && x.shiny === r.shiny);
@@ -462,7 +498,11 @@ function rellenarAnims() {
 
 $('entradaZip').onchange = async e => { await importar([...e.target.files].map(archivo => ({ archivo, ruta: archivo.name }))); e.target.value = ''; };
 $('entradaCarpeta').onchange = async e => {
-  await importar([...e.target.files].map(archivo => ({ archivo, ruta: archivo.webkitRelativePath || archivo.name }))); e.target.value = '';
+  const elegidos = [...e.target.files];
+  if (!elegidos.length) return;
+  // Muchos navegadores de móvil no dejan elegir carpetas: entregan archivos sueltos, sin ruta.
+  const sinCarpeta = !elegidos.some(a => a.webkitRelativePath);
+  await importar(elegidos.map(archivo => ({ archivo, ruta: archivo.webkitRelativePath || archivo.name })), sinCarpeta); e.target.value = '';
 };
 addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('soltando'); });
 addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('soltando'); });
