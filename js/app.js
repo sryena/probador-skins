@@ -346,12 +346,46 @@ async function tipoArchivo(archivo) {
   return '';
 }
 
+/* Si hay hojas -Anim.png sin AnimData.xml, lo trae de SpriteCollab: el número sale de las carpetas o del nombre, o se pregunta. */
+const RAIZ_SC = 'https://raw.githubusercontent.com/PMDCollab/SpriteCollab/master/sprite/';
+async function completarXml(lista, origen, est) {
+  const dirs = new Map();
+  for (const { ruta } of lista) {
+    const i = ruta.lastIndexOf('/'), dir = i < 0 ? '' : ruta.slice(0, i), base = ruta.slice(i + 1);
+    const d = dirs.get(dir) || { hojas: 0, xml: false }; dirs.set(dir, d);
+    if (/-Anim\.png$/i.test(base)) d.hojas++;
+    if (/^AnimData\.xml$/i.test(base)) d.xml = true;
+  }
+  for (const [dir, d] of dirs) {
+    if (!d.hojas || d.xml) continue;
+    const partes = dir.split('/').filter(Boolean), nums = [];
+    while (partes.length && /^\d{4}$/.test(partes[partes.length - 1])) nums.unshift(partes.pop());
+    if (!nums.length) {
+      const enNombre = `${dir} ${origen}`.match(/(?:^|\D)(\d{4})(?!\d)/);
+      if (enNombre) est.num = est.num || enNombre[1];
+      if (est.num === undefined) {
+        const r = parseInt(prompt(t('pideNumero', { nombre: origen || partes[partes.length - 1] || 'skin' })) || '', 10);
+        est.num = r > 0 ? String(r).padStart(4, '0') : '';
+      }
+      if (!est.num) continue;
+      nums.push(est.num); if (/shiny/i.test(dir)) nums.push('0000', '0001');
+    }
+    for (const sub of new Set([nums.join('/'), nums[0]])) {
+      const r = await fetch(`${RAIZ_SC}${sub}/AnimData.xml`).catch(() => null);
+      if (!r || !r.ok) continue;
+      lista.push({ ruta: (dir ? dir + '/' : '') + 'AnimData.xml', archivo: new Blob([await r.text()], { type: 'text/xml' }) });
+      est.usados.add(nums[0]); break;
+    }
+  }
+  return lista;
+}
+
 /* Lee un ZIP y, si dentro hay otros ZIP, también esos (hasta 2 niveles). Devuelve las skins y apunta lo que ha visto. */
-async function skinsDeZip(archivo, origen, visto, nivel = 0) {
+async function skinsDeZip(archivo, origen, visto, est, nivel = 0) {
   const dentro = await Zip.leer(archivo, r => { visto.push(r); return RELEVANTE.test(r) || (nivel < 2 && /\.zip$/i.test(r)); });
-  const res = agruparSkins(dentro.filter(x => !/\.zip$/i.test(x.ruta)), origen);
+  const res = agruparSkins(await completarXml(dentro.filter(x => !/\.zip$/i.test(x.ruta)), origen, est), origen);
   for (const z of dentro.filter(x => /\.zip$/i.test(x.ruta)))
-    res.push(...await skinsDeZip(z.archivo, z.ruta.split('/').pop().replace(/\.zip$/i, ''), visto, nivel + 1));
+    res.push(...await skinsDeZip(z.archivo, z.ruta.split('/').pop().replace(/\.zip$/i, ''), visto, est, nivel + 1));
   return res;
 }
 
@@ -367,7 +401,7 @@ function porQueNada(visto) {
 
 async function importar(lista, sinCarpeta = false) {
   mensaje(t('cargando'));
-  const errores = [], nuevos = [], visto = [], zips = [], sueltos = [];
+  const errores = [], nuevos = [], visto = [], zips = [], sueltos = [], est = { num: undefined, usados: new Set() };
   for (const x of lista) {
     const tipo = RELEVANTE.test(x.ruta) ? '' : await tipoArchivo(x.archivo).catch(() => '');
     if (tipo === 'otro') errores.push(t('e.noEsZip', { archivo: x.ruta.split('/').pop() }));
@@ -375,13 +409,15 @@ async function importar(lista, sinCarpeta = false) {
   }
   for (const z of zips) {
     const origen = z.ruta.split('/').pop().replace(/\.zip$/i, '');
-    try { nuevos.push(...await skinsDeZip(z.archivo, origen, visto)); }
+    est.num = undefined;                     // cada ZIP puede ser de un Pokémon distinto
+    try { nuevos.push(...await skinsDeZip(z.archivo, origen, visto, est)); }
     catch (e) {
       const k = e.message === 'zip-cifrado' ? 'e.zipCifrado' : e.message === 'zip-metodo' ? 'e.zipMetodo' : 'e.zip';
       errores.push(t(k, { archivo: z.ruta.split('/').pop() }));
     }
   }
-  nuevos.push(...agruparSkins(sueltos));
+  est.num = undefined;
+  nuevos.push(...agruparSkins(await completarXml(sueltos, '', est)));
   if (!nuevos.length) {
     if (sinCarpeta) errores.push(t('e.sinCarpeta'));
     else if (!errores.length) errores.push(porQueNada([...visto, ...sueltos.map(x => x.ruta)]));
@@ -406,6 +442,7 @@ async function importar(lista, sinCarpeta = false) {
   }
   listar();
   if (primera >= 0) cambiar(primera);
+  if (n && est.usados.size) errores.push(t('xmlPrestado', { num: [...est.usados].join(', ') }));
   mensaje([t('importadas', { n }), ...errores].join('\n'), errores.length > 0 && n === 0);
 }
 

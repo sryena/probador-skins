@@ -13,6 +13,7 @@ Funciona entera **en tu navegador**: no hay servidor, no se instala nada y tus a
 ## Qué hace
 
 - **Importa ZIP o carpetas**, con botón o arrastrándolos encima del mapa. Se pueden importar varias skins a la vez.
+- **Completa lo que falta**: si el ZIP no trae `AnimData.xml`, te pregunta el número de Pokédex y lo descarga de SpriteCollab. También abre un ZIP dentro de otro.
 - **Las guarda en el navegador** (IndexedDB): siguen ahí al volver. Se quitan una a una o se vacía la lista. Si vuelves a importar una skin con el mismo nombre, se sustituye (útil después de retocarla).
 - **Distingue normal y shiny** (`DEX/` y `DEX/0000/0001/`) y las formas (`DEX/0001/`).
 - **Comprueba la skin**: avisa si falta `AnimData.xml`, si una hoja no mide lo que dice, si faltan animaciones o direcciones (filas vacías), o si no hay `-Offsets` o `-Shadow`.
@@ -80,7 +81,7 @@ HTML, CSS y JavaScript **sin librerías ni compilación**:
 
 A web page to test **PMD-format skins** ([SpriteCollab](https://github.com/PMDCollab/SpriteCollab)) **in motion**: walk, melee, ranged, charge and hurt, in all 8 directions. It runs entirely **in your browser**: no server, nothing to install, your files never leave your computer.
 
-**Features:** import ZIP files or folders (button or drag and drop) · skins are saved in the browser (IndexedDB) and can be removed one by one or all at once · normal/shiny and forms detection · skin checker (missing `AnimData.xml`, wrong sheet sizes, missing animations or empty directions, missing `-Offsets`/`-Shadow`) · pause, frame by frame, speed, loop a single animation · show `-Offsets` anchors and the real `-Shadow` · side-by-side comparison · grass, sand, dark cave, snow and plain backgrounds · adjustable size · **GIF export** (current or all 8 directions, transparent or map background, ×1–×4) · practice dummies and a shooting dummy · touch joystick on mobile · Spanish and English · try any SpriteCollab sprite by its National Pokédex number.
+**Features:** import ZIP files or folders (button or drag and drop) · a missing `AnimData.xml` is downloaded from SpriteCollab (it asks for the Pokédex number) · skins are saved in the browser (IndexedDB) and can be removed one by one or all at once · normal/shiny and forms detection · skin checker (missing `AnimData.xml`, wrong sheet sizes, missing animations or empty directions, missing `-Offsets`/`-Shadow`) · pause, frame by frame, speed, loop a single animation · show `-Offsets` anchors and the real `-Shadow` · side-by-side comparison · grass, sand, dark cave, snow and plain backgrounds · adjustable size · **GIF export** (current or all 8 directions, transparent or map background, ×1–×4) · practice dummies and a shooting dummy · touch joystick on mobile · Spanish and English · try any SpriteCollab sprite by its National Pokédex number.
 
 **Usage:** open the published page (GitHub Pages) or download the repository and open `index.html`. Keys are listed in the table above.
 

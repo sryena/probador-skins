@@ -35,8 +35,8 @@ function nombrar(dir, origen) {
     shiny = numeros[2] === '0001';
   } else {
     const ultima = partes[partes.length - 1] || origen || 'Skin';
-    if (/^(normal|shiny)$/i.test(ultima) && partes.length > 1) {
-      base = partes[partes.length - 2]; shiny = /shiny/i.test(ultima);
+    if (/^(normal|shiny)$/i.test(ultima) && (partes.length > 1 || origen)) {
+      base = partes[partes.length - 2] || origen; shiny = /shiny/i.test(ultima);
     } else { base = ultima; shiny = /shiny/i.test(ultima); }
   }
   const grupo = base.replace(/[\s_-]*\(?shiny\)?$/i, '') + (forma ? `#${forma}` : '');
